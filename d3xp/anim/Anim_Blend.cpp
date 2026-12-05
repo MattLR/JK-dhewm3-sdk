@@ -2747,6 +2747,8 @@ bool idDeclModelDef::Parse( const char *text, const int textLength ) {
 				jointParents[i] = joints[i].parentNum;
 				channelJoints[0][i] = i;
 			}
+			// Dynamix - get number of morphs
+			int numMorphs = modelHandle->NumMorphs();
 		} else if ( token == "remove" ) {
 			// removes any anims whos name matches
 			if( !src.ReadToken( &token2 ) ) {

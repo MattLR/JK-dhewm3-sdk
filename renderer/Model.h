@@ -312,6 +312,9 @@ public:
 	// Writing to and reading from a demo file.
 	virtual void				ReadFromDemoFile( class idDemoFile *f ) = 0;
 	virtual void				WriteToDemoFile( class idDemoFile *f ) = 0;
+
+	// Dynamix returns the number of morphs or 0 if the model does not support morphs
+	virtual int					NumMorphs( void ) const = 0;
 };
 
 #endif /* !__MODEL_H__ */
