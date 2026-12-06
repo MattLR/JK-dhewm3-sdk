@@ -545,6 +545,9 @@ private:
 	void					Event_GetJointPos( jointHandle_t jointnum );
 	void					Event_GetJointAngle( jointHandle_t jointnum );
 	void					Event_StartMorph( const char *morphName, int time );
+	void					Event_StartMorphDetailed( const char* morphName, int upTime, int holdTime, int downTime, int cycle, float startWeight, float targetWeight );// cycle is bool
+	void					Event_ClearMorph( const char *morphName );
+	void					Event_ClearAllMorphs( void );
 };
 
 #endif /* !__GAME_ENTITY_H__ */

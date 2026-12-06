@@ -5757,10 +5757,10 @@ dnMorphController::ClearAllMorphs
 =====================
 */
 void dnMorphController::ClearAllMorphs( void ) {
-	int	i;
 
-	for( i = 0; i < ANIM_NumAnimChannels; i++ ) {
-		//Clear( i, currentTime, cleartime );
+	activeMorphs.Clear();
+	for (int i = 0; i < numMorphWeights; i++ ) {
+		currentBlendWeight[i] = 0.0f;
 	}
 
 	ForceUpdate();
@@ -5774,9 +5774,10 @@ dnMorphController::startMorph
 void dnMorphController:: StartMorph ( idStr morphName, int time ) {
 	// Need to add variables for startWeight, targetWeight, and rampto0 bool 
 	// (i.e. should it just revert to startWeight after hold or go down to 0 )
+	// That seems pointlessly complicated to me now, maybe if somebody actually wants that
 	int i;
 	morph_t morph;
-	// Well this doesn't seem right does it FIXME
+	// This doesn't seem right FIXME
 	const idList<morphIndices_t> test = entity->GetAnimator()->ModelDef()->Morphs();
 
 	//gameLocal.Printf("Morph name to set %s\n", morphName.c_str());
@@ -5793,8 +5794,9 @@ void dnMorphController:: StartMorph ( idStr morphName, int time ) {
 		}
 	}
 
-	morph.name = test[i].name;
-	morph.indices = test[i].indices;
+	// Move to a constructor at some point
+	morph.name = 		test[i].name;
+	morph.indices = 	test[i].indices;
 	
 	morph.startTime 	= gameLocal.time;
 	morph.rampTime 		= time;
@@ -5803,6 +5805,8 @@ void dnMorphController:: StartMorph ( idStr morphName, int time ) {
 	morph.cycle 		= false;
 	morph.cycleCount 	= 0;
 	morph.phase 		= 0;
+	morph.startWeight 	= 0.0f;
+	morph.targetWeight 	= 1.0f;
 
 	//gameLocal.DPrintf("MorphNum %d, duration %f \n", morphNum, time);
 	//currentMorphDuration[morphNum] = time;
@@ -5810,6 +5814,50 @@ void dnMorphController:: StartMorph ( idStr morphName, int time ) {
 	//blendEndTime[morphNum] = gameLocal.time + time;
 	// Fix this
 	//currentBlendWeight[morphNum] = 0.0f;
+
+	activeMorphs.Append(morph);
+}
+
+/*
+=====================
+dnMorphController::StartMorphDetailed
+=====================
+*/
+void dnMorphController:: StartMorphDetailed ( idStr morphName, int rampTime, int holdTime, int rampDownTime, bool cycle, float startWeight, float targetWeight ) {
+	// Need to add variables for startWeight, targetWeight, and rampto0 bool 
+	// (i.e. should it just revert to startWeight after hold or go down to 0 )
+	int i;
+	morph_t morph;
+	// This doesn't seem right FIXME
+	const idList<morphIndices_t> test = entity->GetAnimator()->ModelDef()->Morphs();
+
+	//gameLocal.Printf("Morph name to set %s\n", morphName.c_str());
+	//gameLocal.Printf("Test.num %d\n", test.Num());
+	for ( i = 0; i < test.Num(); i++ ) {
+		//gameLocal.Printf("Test num %d, name %s\n", i, test[i].name.c_str());
+		if ( !test[i].name.Icmp( morphName ) ) {
+			//gameLocal.Printf("Broke out with index %d\n", i);
+			break;
+		}
+		if ( i == test.Num() - 1 ) {
+			gameLocal.Warning("Could not find morph name in list");
+			return;
+		}
+	}
+
+	// Move to a constructor at some point
+	morph.name = 		test[i].name;
+	morph.indices = 	test[i].indices;
+	
+	morph.startTime 	= gameLocal.time;
+	morph.rampTime 		= rampTime;
+	morph.holdTime 		= holdTime;
+	morph.rampDownTime 	= rampDownTime;
+	morph.cycle 		= false;
+	morph.cycleCount 	= 0;
+	morph.phase 		= 0;
+	morph.startWeight 	= startWeight;
+	morph.targetWeight 	= targetWeight;
 
 	activeMorphs.Append(morph);
 }
@@ -5831,6 +5879,25 @@ void dnMorphController:: ClearMorph ( int morphNum ) {
 
 /*
 =====================
+dnMorphController::clearMorph
+=====================
+*/
+void dnMorphController:: ClearMorph ( idStr morphName ) {
+	for ( int i = 0; i < activeMorphs.Num(); i++ )
+		if ( !activeMorphs[i].name.Icmp( morphName ) ) {
+			//gameLocal.Printf("Found morph with index %d\n", i);
+				for ( int j = 0; j < activeMorphs[i].indices.Num(); j++ ) {
+					currentBlendWeight[activeMorphs[i].indices[j]] = 0.0f;
+				}
+			activeMorphs.RemoveIndex(i);
+			i--;
+		}
+
+
+}
+
+/*
+=====================
 dnMorphController::CalcBlendValues
 =====================
 */
@@ -5846,12 +5913,12 @@ void dnMorphController:: CalcBlendValues ( void ) {
 		elapsedTime = gameLocal.time - activeMorphs[i].startTime;
 		totalDuration = activeMorphs[i].rampTime + activeMorphs[i].holdTime + activeMorphs[i].rampDownTime;
 		
-		// If we're ramping up
+		// Ramping up
 		if ( currentMorph.phase == 0 ) {			
 			
-			blendWeight = (float)elapsedTime/activeMorphs[i].rampTime;
-			if ( blendWeight > 1.0f ) {
-				blendWeight = 1.0f;
+			blendWeight = (float)elapsedTime/activeMorphs[i].rampTime * currentMorph.targetWeight;
+			if ( blendWeight > currentMorph.targetWeight ) {
+				blendWeight = currentMorph.targetWeight;
 				currentMorph.phase = 1;
 			}
 			for ( int j = 0; j < currentMorph.indices.Num(); j++ ) {
@@ -5859,18 +5926,25 @@ void dnMorphController:: CalcBlendValues ( void ) {
 			}
 		} else if ( currentMorph.phase == 1 ) {
 			// holding, just check for the transition to next phase
+
+			// -1 is used for just setting a morph, so don't bother doing anything
+			if ( currentMorph.holdTime == -1 ) {
+				continue;
+			}
 			if ( elapsedTime >= currentMorph.rampTime + currentMorph.holdTime ) {
 				currentMorph.phase = 2;
-				// Swap this so I don't have to calculate it
+				// Swap this here so I don't have to calculate it
 				currentMorph.startTime = gameLocal.time;
 			}
 		} else if ( currentMorph.phase == 2 ) {
 			// Ramping down
 
-			blendWeight = ( 1.0f - ( (float)elapsedTime/currentMorph.rampDownTime ) );
+			blendWeight = currentMorph.targetWeight - ( ( currentMorph.targetWeight - currentMorph.startWeight ) * (float)elapsedTime/currentMorph.rampDownTime );
+			//blendWeight = ( 1.0f - ( (float)elapsedTime/currentMorph.rampDownTime )  );
 			
 			if ( (elapsedTime - currentMorph.rampDownTime >= 0) ) {
 				ClearMorph( i );
+				i--;
 			} else {
 				for ( int j = 0; j < currentMorph.indices.Num(); j++ ) {
 					currentBlendWeight[activeMorphs[i].indices[j]] = blendWeight;

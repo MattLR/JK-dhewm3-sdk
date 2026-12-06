@@ -190,13 +190,20 @@ typedef struct {
 typedef struct {
 	idStr	name;
 	idList<int>	indices;
+
 	int		startTime;
 	int 	rampTime;
 	int		holdTime;
 	int		rampDownTime;
+
 	bool	cycle;
-	int		cycleCount;	// how many times the morph has wrapped
+	int		cycleCount;		// how many times the morph has wrapped
 	int		phase;			// 0 = ramping up, 1 = holding, 2 = ramping down
+
+	// Will have different interp/curve types later when I work this out, also anim linked morphs at some point
+	// curve curve
+	float startWeight;
+	float targetWeight;
 } morph_t;
 
 /*
@@ -746,10 +753,12 @@ public:
 	//void						PlayAnim( int channelNum, int animnum, int currenttime, int blendTime );
 	//void						PlaySequence // For lipsyncs and stuff later
 
-	void						ClearMorph( int morphNum ); // per surface
+	void						ClearMorph( int morphNum ); // when you have the list index
+	void						ClearMorph( idStr morphName ); // normal way
 	void						ClearMorphs( jointHandle_t surface ); // per surface
 	void						ClearAllMorphs( void ); // whole entity
 	void						StartMorph( idStr morphName, int time);
+	void						StartMorphDetailed( idStr morphName, int rampTime, int holdTime, int rampDownTime, bool cycle, float startWeight, float targetWeight);
 	void						CalcBlendValues( void );
 
 	// Might be useful, morphs don't work in the same way but if you have a 

@@ -5089,6 +5089,9 @@ const idEventDef EV_SetJointAngle( "setJointAngle", "ddv" );
 const idEventDef EV_GetJointPos( "getJointPos", "d", 'v' );
 const idEventDef EV_GetJointAngle( "getJointAngle", "d", 'v' );
 const idEventDef EV_StartMorph( "startMorph", "sd" );
+const idEventDef EV_StartMorphDetailed( "startMorphDetailed", "sddddff" );
+const idEventDef EV_ClearMorph( "clearMorph", "s" );
+const idEventDef EV_ClearAllMorphs( "clearAllMorphs" );
 
 CLASS_DECLARATION( idEntity, idAnimatedEntity )
 	EVENT( EV_GetJointHandle,		idAnimatedEntity::Event_GetJointHandle )
@@ -5100,6 +5103,9 @@ CLASS_DECLARATION( idEntity, idAnimatedEntity )
 	EVENT( EV_GetJointAngle,		idAnimatedEntity::Event_GetJointAngle )
 	// Dynamix, morph testing
 	EVENT( EV_StartMorph,			idAnimatedEntity::Event_StartMorph )
+	EVENT( EV_StartMorphDetailed,	idAnimatedEntity::Event_StartMorphDetailed )
+	EVENT( EV_ClearMorph,			idAnimatedEntity::Event_ClearMorph )
+	EVENT( EV_ClearAllMorphs,		idAnimatedEntity::Event_ClearAllMorphs )
 END_CLASS
 
 /*
@@ -5643,4 +5649,37 @@ returns the orientation of the joint in worldspace
 */
 void idAnimatedEntity::Event_StartMorph( const char* morphName, int time ) {
 	morphController.StartMorph( morphName, time);
+}
+
+/*
+================
+idAnimatedEntity::Event_StartMorphDetailed
+
+returns the orientation of the joint in worldspace
+================
+*/
+void idAnimatedEntity::Event_StartMorphDetailed( const char* morphName, int upTime, int holdTime, int downTime, int cycle, float startWeight, float targetWeight ) {
+	morphController.StartMorphDetailed( morphName, upTime, holdTime, downTime, cycle, startWeight, targetWeight);
+}
+
+/*
+================
+idAnimatedEntity::Event_ClearMorph
+
+returns the orientation of the joint in worldspace
+================
+*/
+void idAnimatedEntity::Event_ClearMorph( const char* morphName) {
+	morphController.ClearMorph( morphName);
+}
+
+/*
+================
+idAnimatedEntity::Event_ClearAllMorphs
+
+returns the orientation of the joint in worldspace
+================
+*/
+void idAnimatedEntity::Event_ClearAllMorphs( void ) {
+	morphController.ClearAllMorphs();
 }
