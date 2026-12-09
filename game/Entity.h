@@ -39,6 +39,8 @@ If you have questions concerning this license or the applicable additional terms
 #include "gamesys/Event.h"
 #include "Game_local.h"
 
+#include "JiggleBones.h"
+
 /*
 ===============================================================================
 
@@ -530,6 +532,8 @@ public:
 
 protected:
 	idAnimator				animator;
+	// Dynamix
+	idJiggleBones 			*jiggle;
 	damageEffect_t *		damageEffects;
 
 private:

@@ -5084,6 +5084,7 @@ idAnimatedEntity::idAnimatedEntity
 idAnimatedEntity::idAnimatedEntity() {
 	animator.SetEntity( this );
 	damageEffects = NULL;
+	jiggle = NULL;
 }
 
 /*
@@ -5092,6 +5093,9 @@ idAnimatedEntity::~idAnimatedEntity
 ================
 */
 idAnimatedEntity::~idAnimatedEntity() {
+	delete jiggle;
+	jiggle = NULL;
+
 	damageEffect_t	*de;
 
 	for ( de = damageEffects; de; de = damageEffects ) {
@@ -5176,13 +5180,20 @@ void idAnimatedEntity::UpdateAnimation( void ) {
 		return;
 	}
 
+	// jiggle: runs before the bounds and the early-out below
+	bool jiggled = false;
+	if ( jiggle ) {
+		jiggle->SetSuspended( GetPhysics()->IsType( idPhysics_AF::Type ) );
+		jiggled = jiggle->Update();
+	}
+
 	// call any frame commands that have happened in the past frame
 	if ( !fl.hidden ) {
 		animator.ServiceAnims( gameLocal.previousTime, gameLocal.time );
 	}
 
 	// if the model is animating then we have to update it
-	if ( !animator.FrameHasChanged( gameLocal.time ) ) {
+	if ( !jiggled && !animator.FrameHasChanged( gameLocal.time ) ) {
 		// still fine the way it was
 		return;
 	}

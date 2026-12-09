@@ -2806,7 +2806,7 @@ bool idDeclModelDef::Parse( const char *text, const int textLength ) {
 			}
 			filename = token2;
 			filename.ExtractFileExtension( extension );
-			if ( extension != MD5_MESH_EXT && extension != "glm") {
+			if ( extension != MD5_MESH_EXT && extension != "glm" && extension != "tik") {
 				src.Warning( "Invalid model for MD5 mesh" );
 				MakeDefault();
 				return false;

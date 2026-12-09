@@ -665,7 +665,12 @@ void idActor::Spawn( void ) {
 
 	finalBoss = spawnArgs.GetBool( "finalBoss" );
 
-	//Dynamix code based states
+	if ( spawnArgs.FindKey( "jiggle1_joints" ) ) {
+    	jiggle = new idJiggleBones;
+    	jiggle->SetOwner( this );
+	}
+
+	// Dynamix code based states
 	stateThread.SetName ( GetName() );
 	stateThread.SetOwner ( this );
 

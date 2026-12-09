@@ -44,6 +44,7 @@ set(src_game_mod
 	game/vehicle/VehicleRigid.cpp
 	game/vehicle/VehicleWalker.cpp
 	game/Vehicle.cpp
+	game/JiggleBones.cpp
 )
 
 set(src_d3xp_mod
