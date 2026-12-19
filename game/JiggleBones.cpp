@@ -1,9 +1,11 @@
 #include "sys/platform.h"
+#include "idlib/math/Quat.h"
+
+#include "gamesys/SysCvar.h"
+#include "Entity.h"
 #include "Game_local.h"
 
 #include "JiggleBones.h"
-#include "Entity.h"
-#include "idlib/math/Quat.h"
 
 idCVar g_jiggleBones( "g_jiggleBones", "1", CVAR_GAME | CVAR_BOOL | CVAR_ARCHIVE, "enable jiggle bone simulation" );
 idCVar g_jiggleDebug( "g_jiggleDebug", "0", CVAR_GAME | CVAR_BOOL, "draw jiggle chains: red = simulated, green = animated" );
@@ -123,6 +125,7 @@ idJiggleChain::idJiggleChain() {
 	lastStep = 0.0f;
 	rotate = true;
 	translate = false;
+	isolate = false;
 	maxOffset = 2.0f;
 	offsetLimit.Set( 2.0f, 2.0f, 2.0f );
 	translateDamping = 6.0f;
@@ -176,6 +179,7 @@ bool idJiggleChain::Init( idAnimator *animator, const idDict &args, int index, c
 
 	args.GetBool( va( "jiggle%d_rotate", index ), "1", rotate );
 	args.GetBool( va( "jiggle%d_translate", index ), "0", translate );
+	args.GetBool( va( "jiggle%d_isolate", index ), "0", isolate );
 	if ( !rotate && !translate ) {
 		gameLocal.Warning( "jiggle%d on '%s': jiggle%d_rotate and jiggle%d_translate are both off", index, ownerName, index, index );
 		return false;
@@ -183,6 +187,11 @@ bool idJiggleChain::Init( idAnimator *animator, const idDict &args, int index, c
 	if ( !rotate && numJoints > 1 ) {
 		gameLocal.Warning( "jiggle%d on '%s': translate-only chains use a single joint, ignoring the rest", index, ownerName );
 		numJoints = 1;
+	}
+
+	if ( isolate && numJoints > 1 ) {
+		gameLocal.Warning( "jiggle%d on '%s': jiggle%d_isolate only works on single-joint chains (children of a rotated joint would tear away from it), ignoring it", index, ownerName, index );
+		isolate = false;
 	}
 
 	hasTip = false;
@@ -287,10 +296,10 @@ idJiggleChain::Clear
 void idJiggleChain::Clear( idAnimator *animator ) {
 	const int numRotated = rotate ? numPoints - 1 : 0;
 	for ( int k = 0; k < numRotated; k++ ) {
-		animator->ClearJoint( joints[k] );
+		animator->ClearJointOverlay( joints[k] );
 	}
 	if ( translate ) {
-		animator->ClearJoint( joints[0] );
+		animator->ClearJointOverlay( joints[0] );
 	}
 	primed = false;
 }
@@ -573,7 +582,8 @@ bool idJiggleChain::Simulate( idAnimator *animator, const idVec3 &org, const idM
 ================
 idJiggleChain::Neutralise
 
-Zero our modifiers so the next pose read is the pure animated pose.
+Remove our overlays so the next pose read is the pure animated pose (the
+regular modifiers of other systems stay in place and are part of that pose).
 idJiggleBones calls this on every chain first, so the animator rebuilds the
 skeleton once for all the reads that follow, not once per chain.
 ================
@@ -582,10 +592,10 @@ void idJiggleChain::Neutralise( idAnimator *animator ) {
 	const int numRot = rotate ? numPoints - 1 : 0;
 
 	for ( int k = 0; k < numRot; k++ ) {
-		animator->SetJointAxis( joints[k], JOINTMOD_WORLD, mat3_identity );
+		animator->ClearJointOverlay( joints[k] );
 	}
 	if ( translate ) {
-		animator->SetJointPos( joints[0], JOINTMOD_WORLD, vec3_zero );
+		animator->ClearJointOverlay( joints[0] );
 	}
 }
 
@@ -606,8 +616,18 @@ void idJiggleChain::Apply( idAnimator *animator, const idMat3 &axis, float weigh
 	// animated pose. JOINTMOD_WORLD position is a model-space offset. The offset
 	// is measured against the animated root at the last simulated substep, so
 	// ticks that ran no substep don't turn entity motion into a jump.
+	idVec3 rootOffset = vec3_zero;
 	if ( translate ) {
-		animator->SetJointPos( joints[0], JOINTMOD_WORLD, ( ( pos[0] - simRest0 ) * axisT ) * weight );
+		rootOffset = ( ( pos[0] - simRest0 ) * axisT ) * weight;
+	}
+	const int overlayFlags = isolate ? JOINTOVERLAY_ISOLATE : 0;
+
+	// translate-only chain: a single overlay on the root, no rotation
+	if ( numRot == 0 ) {
+		if ( translate ) {
+			animator->SetJointOverlay( joints[0], overlayFlags, rootOffset, mat3_identity );
+		}
+		return;
 	}
 
 	// Rotation stage: joint k is rotated (in model space, after its parents'
@@ -621,7 +641,9 @@ void idJiggleChain::Apply( idAnimator *animator, const idMat3 &axis, float weigh
 		idMat3 M = mat3_identity;
 
 		if ( JiggleDir( a ) && JiggleDir( b ) ) {
-			a = a * Q;
+			if ( !isolate ) {
+				a = a * Q;		// isolated joints are not inherited by their children, so no accumulation
+			}
 			b = b * axisT;
 			if ( JiggleDir( b ) ) {
 				M = JiggleArc( a, b );
@@ -635,8 +657,11 @@ void idJiggleChain::Apply( idAnimator *animator, const idMat3 &axis, float weigh
 			M = q.ToMat3();
 		}
 
-		animator->SetJointAxis( joints[k], JOINTMOD_WORLD, M );
-		Q = Q * M;
+		// one overlay per joint: joint 0 also carries the translation offset
+		animator->SetJointOverlay( joints[k], overlayFlags, ( k == 0 ) ? rootOffset : vec3_zero, M );
+		if ( !isolate ) {
+			Q = Q * M;
+		}
 	}
 }
 

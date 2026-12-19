@@ -96,12 +96,29 @@ typedef enum {
 	JOINTMOD_WORLD_OVERRIDE		// sets the joint's position or orientation in model space
 } jointModTransform_t;
 
+//
+// Joint overlays: a second modifier slot per joint, independent of the regular
+// modifiers above. SetJointPos / SetJointAxis / ClearJoint / ClearAllJoints never
+// touch it, and it is applied after the regular modification of the same joint,
+// so it composes with whatever else is steering the joint (look-at, IK, scripts).
+// Overlay values are model space, like JOINTMOD_WORLD: the overlay rotation is
+// post-multiplied onto the joint's model space axis and the overlay position is
+// added to its model space origin.
+//
+typedef enum {
+	JOINTOVERLAY_ACTIVE		= BIT( 0 ),		// an overlay is set on this joint
+	JOINTOVERLAY_ISOLATE	= BIT( 1 )		// applied to the finished joint only, child joints do not inherit it
+} jointOverlayFlags_t;
+
 typedef struct {
 	jointHandle_t			jointnum;
 	idMat3					mat;
 	idVec3					pos;
 	jointModTransform_t		transform_pos;
 	jointModTransform_t		transform_axis;
+	idMat3					overlayMat;			// see jointOverlayFlags_t
+	idVec3					overlayPos;
+	int						overlayFlags;
 } jointMod_t;
 
 #define	ANIM_TX				BIT( 0 )
@@ -570,6 +587,11 @@ public:
 	void						SetJointAxis( jointHandle_t jointnum, jointModTransform_t transform_type, const idMat3 &mat );
 	void						ClearJoint( jointHandle_t jointnum );
 	void						ClearAllJoints( void );
+
+	// overlays are not saved in savegames: their owners re-apply them every frame
+	void						SetJointOverlay( jointHandle_t jointnum, int flags, const idVec3 &pos, const idMat3 &mat );
+	void						ClearJointOverlay( jointHandle_t jointnum );
+	void						ClearAllJointOverlays( void );
 
 // jshepard: rate of playback change
 	void						SetPlaybackRate(float multiplier);

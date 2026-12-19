@@ -3268,8 +3268,18 @@ void idAnimator::Save( idSaveGame *savefile ) const {
 	savefile->WriteModelDef( modelDef );
 	savefile->WriteObject( entity );
 
-	savefile->WriteInt( jointMods.Num() );
+	// overlays are not saved (their owners re-apply them every frame), so skip entries that only hold one
+	int numSavedMods = 0;
 	for( i = 0; i < jointMods.Num(); i++ ) {
+		if ( jointMods[ i ]->transform_pos != JOINTMOD_NONE || jointMods[ i ]->transform_axis != JOINTMOD_NONE ) {
+			numSavedMods++;
+		}
+	}
+	savefile->WriteInt( numSavedMods );
+	for( i = 0; i < jointMods.Num(); i++ ) {
+		if ( jointMods[ i ]->transform_pos == JOINTMOD_NONE && jointMods[ i ]->transform_axis == JOINTMOD_NONE ) {
+			continue;
+		}
 		savefile->WriteInt( jointMods[ i ]->jointnum );
 		savefile->WriteMat3( jointMods[ i ]->mat );
 		savefile->WriteVec3( jointMods[ i ]->pos );
@@ -3344,6 +3354,9 @@ void idAnimator::Restore( idRestoreGame *savefile ) {
 	jointMods.SetNum( num );
 	for( i = 0; i < num; i++ ) {
 		jointMods[ i ] = new jointMod_t;
+		jointMods[ i ]->overlayMat.Identity();
+		jointMods[ i ]->overlayPos.Zero();
+		jointMods[ i ]->overlayFlags = 0;
 		savefile->ReadInt( (int&)jointMods[ i ]->jointnum );
 		savefile->ReadMat3( jointMods[ i ]->mat );
 		savefile->ReadVec3( jointMods[ i ]->pos );
@@ -3813,6 +3826,9 @@ void idAnimator::SetJointPos( jointHandle_t jointnum, jointModTransform_t transf
 		jointMod->jointnum = jointnum;
 		jointMod->mat.Identity();
 		jointMod->transform_axis = JOINTMOD_NONE;
+		jointMod->overlayMat.Identity();
+		jointMod->overlayPos.Zero();
+		jointMod->overlayFlags = 0;
 		jointMods.Insert( jointMod, i );
 	}
 
@@ -3853,6 +3869,9 @@ void idAnimator::SetJointAxis( jointHandle_t jointnum, jointModTransform_t trans
 		jointMod->jointnum = jointnum;
 		jointMod->pos.Zero();
 		jointMod->transform_pos = JOINTMOD_NONE;
+		jointMod->overlayMat.Identity();
+		jointMod->overlayPos.Zero();
+		jointMod->overlayFlags = 0;
 		jointMods.Insert( jointMod, i );
 	}
 
@@ -3879,8 +3898,16 @@ void idAnimator::ClearJoint( jointHandle_t jointnum ) {
 
 	for( i = 0; i < jointMods.Num(); i++ ) {
 		if ( jointMods[ i ]->jointnum == jointnum ) {
-			delete jointMods[ i ];
-			jointMods.RemoveIndex( i );
+			if ( jointMods[ i ]->overlayFlags & JOINTOVERLAY_ACTIVE ) {
+				// the overlay belongs to someone else: only drop the regular modification
+				jointMods[ i ]->transform_pos = JOINTMOD_NONE;
+				jointMods[ i ]->transform_axis = JOINTMOD_NONE;
+				jointMods[ i ]->pos.Zero();
+				jointMods[ i ]->mat.Identity();
+			} else {
+				delete jointMods[ i ];
+				jointMods.RemoveIndex( i );
+			}
 			ForceUpdate();
 			break;
 		} else if ( jointMods[ i ]->jointnum > jointnum ) {
@@ -3895,10 +3922,130 @@ idAnimator::ClearAllJoints
 =====================
 */
 void idAnimator::ClearAllJoints( void ) {
+	int i;
+
 	if ( jointMods.Num() ) {
 		ForceUpdate();
 	}
-	jointMods.DeleteContents( true );
+	for( i = jointMods.Num() - 1; i >= 0; i-- ) {
+		if ( jointMods[ i ]->overlayFlags & JOINTOVERLAY_ACTIVE ) {
+			// the overlay belongs to someone else: only drop the regular modification
+			jointMods[ i ]->transform_pos = JOINTMOD_NONE;
+			jointMods[ i ]->transform_axis = JOINTMOD_NONE;
+			jointMods[ i ]->pos.Zero();
+			jointMods[ i ]->mat.Identity();
+		} else {
+			delete jointMods[ i ];
+			jointMods.RemoveIndex( i );
+		}
+	}
+}
+
+/*
+=====================
+idAnimator::SetJointOverlay
+
+Sets the overlay on a joint (see jointOverlayFlags_t). flags may contain
+JOINTOVERLAY_ISOLATE. The overlay is independent of the regular modifiers
+set with SetJointPos / SetJointAxis.
+=====================
+*/
+void idAnimator::SetJointOverlay( jointHandle_t jointnum, int flags, const idVec3 &pos, const idMat3 &mat ) {
+	int i;
+	jointMod_t *jointMod;
+
+	if ( !modelDef || !modelDef->ModelHandle() || ( jointnum < 0 ) || ( jointnum >= numJoints ) ) {
+		return;
+	}
+
+	jointMod = NULL;
+	for( i = 0; i < jointMods.Num(); i++ ) {
+		if ( jointMods[ i ]->jointnum == jointnum ) {
+			jointMod = jointMods[ i ];
+			break;
+		} else if ( jointMods[ i ]->jointnum > jointnum ) {
+			break;
+		}
+	}
+
+	if ( !jointMod ) {
+		jointMod = new jointMod_t;
+		jointMod->jointnum = jointnum;
+		jointMod->mat.Identity();
+		jointMod->pos.Zero();
+		jointMod->transform_pos = JOINTMOD_NONE;
+		jointMod->transform_axis = JOINTMOD_NONE;
+		jointMods.Insert( jointMod, i );
+	}
+
+	jointMod->overlayMat = mat;
+	jointMod->overlayPos = pos;
+	jointMod->overlayFlags = JOINTOVERLAY_ACTIVE | ( flags & JOINTOVERLAY_ISOLATE );
+
+	if ( entity ) {
+		entity->BecomeActive( TH_ANIMATE );
+	}
+	ForceUpdate();
+}
+
+/*
+=====================
+idAnimator::ClearJointOverlay
+=====================
+*/
+void idAnimator::ClearJointOverlay( jointHandle_t jointnum ) {
+	int i;
+
+	if ( !modelDef || !modelDef->ModelHandle() || ( jointnum < 0 ) || ( jointnum >= numJoints ) ) {
+		return;
+	}
+
+	for( i = 0; i < jointMods.Num(); i++ ) {
+		if ( jointMods[ i ]->jointnum == jointnum ) {
+			if ( !( jointMods[ i ]->overlayFlags & JOINTOVERLAY_ACTIVE ) ) {
+				break;		// no overlay on this joint, nothing changes
+			}
+			jointMods[ i ]->overlayFlags = 0;
+			jointMods[ i ]->overlayMat.Identity();
+			jointMods[ i ]->overlayPos.Zero();
+			if ( jointMods[ i ]->transform_pos == JOINTMOD_NONE && jointMods[ i ]->transform_axis == JOINTMOD_NONE ) {
+				// nothing left on this joint
+				delete jointMods[ i ];
+				jointMods.RemoveIndex( i );
+			}
+			ForceUpdate();
+			break;
+		} else if ( jointMods[ i ]->jointnum > jointnum ) {
+			break;
+		}
+	}
+}
+
+/*
+=====================
+idAnimator::ClearAllJointOverlays
+=====================
+*/
+void idAnimator::ClearAllJointOverlays( void ) {
+	int i;
+	bool changed = false;
+
+	for( i = jointMods.Num() - 1; i >= 0; i-- ) {
+		if ( !( jointMods[ i ]->overlayFlags & JOINTOVERLAY_ACTIVE ) ) {
+			continue;
+		}
+		changed = true;
+		jointMods[ i ]->overlayFlags = 0;
+		jointMods[ i ]->overlayMat.Identity();
+		jointMods[ i ]->overlayPos.Zero();
+		if ( jointMods[ i ]->transform_pos == JOINTMOD_NONE && jointMods[ i ]->transform_axis == JOINTMOD_NONE ) {
+			delete jointMods[ i ];
+			jointMods.RemoveIndex( i );
+		}
+	}
+	if ( changed ) {
+		ForceUpdate();
+	}
 }
 
 /*
@@ -4559,6 +4706,12 @@ bool idAnimator::CreateFrame( int currentTime, bool force ) {
 				joints[0].SetTranslation( jointMod->pos );
 				break;
 		}
+
+		// overlay, applied on top of the regular modification
+		if ( ( jointMod->overlayFlags & ( JOINTOVERLAY_ACTIVE | JOINTOVERLAY_ISOLATE ) ) == JOINTOVERLAY_ACTIVE ) {
+			joints[0].SetRotation( joints[0].ToMat3() * jointMod->overlayMat );
+			joints[0].SetTranslation( joints[0].ToVec3() + jointMod->overlayPos );
+		}
 		j = 1;
 	} else {
 		j = 0;
@@ -4625,10 +4778,29 @@ bool idAnimator::CreateFrame( int currentTime, bool force ) {
 				joints[i].SetTranslation( jointMod->pos );
 				break;
 		}
+
+		// overlay, applied on top of the regular modification. Child joints are
+		// transformed from the finished matrix, so they inherit it.
+		if ( ( jointMod->overlayFlags & ( JOINTOVERLAY_ACTIVE | JOINTOVERLAY_ISOLATE ) ) == JOINTOVERLAY_ACTIVE ) {
+			joints[i].SetRotation( joints[i].ToMat3() * jointMod->overlayMat );
+			joints[i].SetTranslation( joints[i].ToVec3() + jointMod->overlayPos );
+		}
 	}
 
 	// transform the rest of the hierarchy
 	SIMDProcessor->TransformJoints( joints, jointParent, i, numJoints - 1 );
+
+	// Isolated overlays act on the finished joint matrices, after the whole hierarchy
+	// has been transformed, so the child joints (already transformed from the
+	// unmodified parent) do not inherit them.
+	for( j = 0; j < jointMods.Num(); j++ ) {
+		jointMod = jointMods[j];
+		if ( ( jointMod->overlayFlags & ( JOINTOVERLAY_ACTIVE | JOINTOVERLAY_ISOLATE ) ) == ( JOINTOVERLAY_ACTIVE | JOINTOVERLAY_ISOLATE ) ) {
+			i = jointMod->jointnum;
+			joints[i].SetRotation( joints[i].ToMat3() * jointMod->overlayMat );
+			joints[i].SetTranslation( joints[i].ToVec3() + jointMod->overlayPos );
+		}
+	}
 
 	return true;
 }

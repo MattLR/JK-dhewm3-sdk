@@ -42,6 +42,9 @@ EntityDef keys (N = 1..8)
                                   particle's offset from the animated pose, for
                                   soft-body bounce (bellies, cheeks, chests).
                                   A translate-only chain uses a single joint.
+  "jiggleN_isolate"    "0"        single-joint chains only (translate, or rotate with a tip): affect
+                                  just this joint, its children stay where the animation puts
+                                  them (overlay ISOLATE flag). Ignored with a warning otherwise.
   "jiggleN_maxoffset"  "2"        furthest the root joint may move (translate): one
                                   value for all axes, or "x y z" limits in the
                                   entity's model space. 0 locks that axis.
@@ -121,6 +124,7 @@ private:
 
 	bool				rotate;				// swing joints toward the particles
 	bool				translate;			// move the root joint by its particle's offset
+	bool				isolate;			// single-joint chains: child joints do not follow (needs overlay patch)
 	float				maxOffset;			// translate: largest per-axis limit
 	idVec3				offsetLimit;		// translate: limit per axis, model space
 	float				translateDamping;	// translate: velocity loss of the root
