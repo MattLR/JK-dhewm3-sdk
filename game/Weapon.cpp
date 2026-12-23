@@ -220,7 +220,7 @@ idWeapon::SetOwner
 Only called at player spawn time, not each weapon switch
 ================
 */
-void idWeapon::SetOwner( idPlayer *_owner ) {
+void idWeapon::SetOwner( idActor *_owner ) {
 	assert( !owner );
 	owner = _owner;
 	SetName( va( "%s_weapon", owner->name.c_str() ) );
@@ -1058,10 +1058,16 @@ void idWeapon::GetWeaponDef( const char *objectname, int ammoinclip ) {
 	}
 
 	ammoClip = ammoinclip;
+	// Dynamix - new AI stuff
+	idInventory *inv = owner->GetInventory();
 	if ( ( ammoClip < 0 ) || ( ammoClip > clipSize ) ) {
 		// first time using this weapon so have it fully loaded to start
 		ammoClip = clipSize;
-		ammoAvail = owner->inventory.HasAmmo( ammoType, ammoRequired );
+		if ( inv ) {
+			ammoAvail = inv->HasAmmo( ammoType, ammoRequired );
+		} else {
+			ammoAvail = 100; // FIXME Dynamix
+		}
 		if ( ammoClip > ammoAvail ) {
 			ammoClip = ammoAvail;
 		}
@@ -1148,7 +1154,7 @@ void idWeapon::UpdateGUI( void ) {
 		return;
 	}
 
-	if ( owner->weaponGone ) {
+	if ( owner->IsWeaponGone() ) {
 		// dropping weapons was implemented wierd, so we have to not update the gui when it happens or we'll get a negative ammo count
 		return;
 	}
@@ -1548,7 +1554,7 @@ idWeapon::EndAttack
 ================
 */
 void idWeapon::EndAttack( void ) {
-	if ( !WEAPON_ATTACK.IsLinked() ) {
+if ( !WEAPON_ATTACK.IsLinked() ) {
 		return;
 	}
 	if ( WEAPON_ATTACK ) {
@@ -2014,8 +2020,10 @@ idWeapon::PresentWeapon
 ================
 */
 void idWeapon::PresentWeapon( bool showViewModel ) {
-	playerViewOrigin = owner->firstPersonViewOrigin;
-	playerViewAxis = owner->firstPersonViewAxis;
+
+	owner->GetFirstPersonView( playerViewOrigin, playerViewAxis );
+	//playerViewOrigin = owner->firstPersonViewOrigin;
+	//playerViewAxis = owner->firstPersonViewAxis;
 
 	// calculate weapon position based on player movement bobbing
 	owner->CalculateViewWeaponPos( viewWeaponOrigin, viewWeaponAxis );
@@ -2387,7 +2395,12 @@ idWeapon::AmmoAvailable
 */
 int idWeapon::AmmoAvailable( void ) const {
 	if ( owner ) {
-		return owner->inventory.HasAmmo( ammoType, ammoRequired );
+		idInventory *inv = owner->GetInventory();
+		if ( inv ) {
+			return inv->HasAmmo( ammoType, ammoRequired );
+		} else {
+			return 100; //whatever
+		}
 	} else {
 		return 0;
 	}
@@ -2669,8 +2682,12 @@ void idWeapon::Event_UseAmmo( int amount ) {
 	if ( gameLocal.isClient ) {
 		return;
 	}
+	idInventory *inv = owner->GetInventory();
+	if ( !inv ) {
+		return;
+	}
 
-	owner->inventory.UseAmmo( ammoType, ( powerAmmo ) ? amount : ( amount * ammoRequired ) );
+	inv->UseAmmo( ammoType, ( powerAmmo ) ? amount : ( amount * ammoRequired ) );
 	if ( clipSize && ammoRequired ) {
 		ammoClip -= powerAmmo ? amount : ( amount * ammoRequired );
 		if ( ammoClip < 0 ) {
@@ -2690,13 +2707,17 @@ void idWeapon::Event_AddToClip( int amount ) {
 	if ( gameLocal.isClient ) {
 		return;
 	}
+	idInventory *inv = owner->GetInventory();
+	if ( !inv ) {
+		return;
+	}
 
 	ammoClip += amount;
 	if ( ammoClip > clipSize ) {
 		ammoClip = clipSize;
 	}
 
-	ammoAvail = owner->inventory.HasAmmo( ammoType, ammoRequired );
+	ammoAvail = inv->HasAmmo( ammoType, ammoRequired );
 	if ( ammoClip > ammoAvail ) {
 		ammoClip = ammoAvail;
 	}
@@ -2718,7 +2739,12 @@ idWeapon::Event_AmmoAvailable
 ===============
 */
 void idWeapon::Event_AmmoAvailable( void ) {
-	int ammoAvail = owner->inventory.HasAmmo( ammoType, ammoRequired );
+	idInventory *inv = owner->GetInventory();
+	if ( !inv ) {
+		idThread::ReturnFloat( 100.0f ); // Dynamix FIXME 
+		return;
+	}
+	int ammoAvail = inv->HasAmmo( ammoType, ammoRequired );
 	idThread::ReturnFloat( ammoAvail );
 }
 
@@ -2728,7 +2754,13 @@ idWeapon::Event_TotalAmmoCount
 ===============
 */
 void idWeapon::Event_TotalAmmoCount( void ) {
-	int ammoAvail = owner->inventory.HasAmmo( ammoType, 1 );
+	idInventory *inv = owner->GetInventory();
+	if ( !inv ) {
+		idThread::ReturnFloat( 100.0f ); // Dynamix FIXME 
+		return;
+	}
+
+	int ammoAvail = inv->HasAmmo( ammoType, 1 );
 	idThread::ReturnFloat( ammoAvail );
 }
 
@@ -3008,7 +3040,7 @@ void idWeapon::Event_LaunchProjectiles( int num_projectiles, float spread, float
 	idVec3			start;
 	idVec3			muzzle_pos;
 	idBounds		ownerBounds, projBounds;
-	//Dynamix - dentonmod beam effect stuff
+	// Dynamix - dentonmod beam effect stuff
 	bool 			barrelLaunch;
 	bool			tracer, beam;
 
@@ -3024,9 +3056,15 @@ void idWeapon::Event_LaunchProjectiles( int num_projectiles, float spread, float
 
 	// avoid all ammo considerations on an MP client
 	if ( !gameLocal.isClient ) {
+		idInventory *inv = owner->GetInventory();
 
 		// check if we're out of ammo or the clip is empty
-		int ammoAvail = owner->inventory.HasAmmo( ammoType, ammoRequired );
+		int ammoAvail = 0;
+		if ( inv ) {
+			ammoAvail = inv->HasAmmo( ammoType, ammoRequired );
+		} else {
+			ammoAvail = 100;
+		}
 		if ( !ammoAvail || ( ( clipSize != 0 ) && ( ammoClip <= 0 ) ) ) {
 			return;
 		}
@@ -3043,8 +3081,9 @@ void idWeapon::Event_LaunchProjectiles( int num_projectiles, float spread, float
 				dmgPower = ammoClip;
 			}
 		}
-
-		owner->inventory.UseAmmo( ammoType, ( powerAmmo ) ? dmgPower : ammoRequired );
+		if ( inv ) { 
+			inv->UseAmmo( ammoType, ( powerAmmo ) ? dmgPower : ammoRequired );
+		}
 		if ( clipSize && ammoRequired ) {
 			ammoClip -= powerAmmo ? dmgPower : 1;
 		}
@@ -3065,7 +3104,7 @@ void idWeapon::Event_LaunchProjectiles( int num_projectiles, float spread, float
 		worldModel.GetEntity()->SetShaderParm( SHADERPARM_DIVERSITY, renderEntity.shaderParms[ SHADERPARM_DIVERSITY ] );
 		worldModel.GetEntity()->SetShaderParm( SHADERPARM_TIMEOFFSET, renderEntity.shaderParms[ SHADERPARM_TIMEOFFSET ] );
 	}
-	//Dynamix dentonmod beam stuff
+	// Dynamix dentonmod beam stuff
 	idVec3 view_pos = playerViewOrigin + playerViewAxis[ 0 ] * 2.0f; // Muzzle pos for translation clip model only-- For barrel Launched projectiles
 
 	float muzzleDistFromView;
@@ -3075,7 +3114,7 @@ void idWeapon::Event_LaunchProjectiles( int num_projectiles, float spread, float
 	beam			= projectileDict.GetFloat( "fuse" ) <= 0 || projectileDict.GetBool( "rail_beam");
 	tracer			= !beam && projectileDict.GetBool( "tracers" ) && (projectileDict.GetFloat("tracer_probability", "1.0") > gameLocal.random.RandomFloat()); 
 	barrelLaunch	= projectileDict.GetBool( "launchFromBarrel" );
-	//End Dynamix
+	// End Dynamix
 
 	// calculate the muzzle position
 	if ( barrelJointView != INVALID_JOINT && projectileDict.GetBool( "launchFromBarrel" ) ) {
@@ -3275,8 +3314,14 @@ void idWeapon::Event_LaunchProjectiles_Alt( int num_projectiles, float spread, f
 	// avoid all ammo considerations on an MP client
 	if ( !gameLocal.isClient ) {
 
+		idInventory *inv = owner->GetInventory();
+		int ammoAvail  = 0;
 		// check if we're out of ammo or the clip is empty
-		int ammoAvail = owner->inventory.HasAmmo( ammoType, ammoRequired );
+		if ( inv ) {
+			ammoAvail = inv->HasAmmo( ammoType, ammoRequired );
+		} else {
+			ammoAvail = 100;
+		}
 		if ( !ammoAvail || ( ( clipSize != 0 ) && ( ammoClip <= 0 ) ) ) {
 			return;
 		}
@@ -3294,7 +3339,9 @@ void idWeapon::Event_LaunchProjectiles_Alt( int num_projectiles, float spread, f
 			}
 		}
 
-		owner->inventory.UseAmmo( ammoType, ( powerAmmo ) ? dmgPower : ammoRequired );
+		if ( inv ) {
+			inv->UseAmmo( ammoType, ( powerAmmo ) ? dmgPower : ammoRequired );
+		}
 		if ( clipSize && ammoRequired ) {
 			ammoClip -= powerAmmo ? dmgPower : 1;
 		}
@@ -3941,14 +3988,17 @@ void idWeapon::Event_LaunchProjectilesPattern( int num_projectiles, float spread
 
 	// avoid all ammo considerations on a client
 	if ( !gameLocal.isClient ) {
+		idInventory *inv = owner->GetInventory();
 
 		if ( ( clipSize != 0 ) && ( ammoClip <= 0 ) ) {
 			return;
 		}
 
-		if( clipSize == 0 ) {
-			//Weapons with a clip size of 0 launch strait from inventory without moving to a clip
-			owner->inventory.UseAmmo( ammoType, ammoRequired );
+		if ( inv ) {
+			if ( clipSize == 0 ) {
+				//Weapons with a clip size of 0 launch strait from inventory without moving to a clip
+				inv->UseAmmo( ammoType, ammoRequired );
+			}
 		}
 
 		if ( clipSize && ammoRequired ) {
@@ -4099,7 +4149,7 @@ idWeapon::idWeapon::Event_ForceAvailable
 ===============
 */
 void idWeapon::Event_ForceAvailable( void ) {
-	int forceAvail = owner->forcePool;
+	int forceAvail = owner->GetForcePool();
 	idThread::ReturnFloat( forceAvail );
 }
 
@@ -4138,7 +4188,8 @@ void idWeapon::RebindWorldModel( void ) {
 	ent->GetPhysics()->SetOrigin( vec3_origin );
 	ent->GetPhysics()->SetAxis( mat3_identity );
 
-	// Move to setter Dynamix FIXME
-	owner->AI_SABER_THROWN = false;
+	// Move to setter Dynamix FIXME - make this better
+	//owner->AI_SABER_THROWN = false;
+	owner->SetSaberThrown( false );
 
 }

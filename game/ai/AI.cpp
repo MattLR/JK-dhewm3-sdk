@@ -5434,3 +5434,155 @@ void idCombatNode::Event_MarkUsed( void ) {
 		disabled = true;
 	}
 }
+
+const idEventDef EV_AI_FireWeapon( "fireWeapon" );
+
+CLASS_DECLARATION( idAI, jkAI )
+	EVENT( EV_AI_FireWeapon,				jkAI::Event_FireWeapon )
+END_CLASS
+
+/*
+=====================
+jkAI::jkAI
+=====================
+*/
+jkAI::jkAI(  ) {
+	weapon					= NULL;
+	//weaponSwitchTime		=  0;
+	//weaponEnabled			= true; Check what this is for
+
+	//forcePowerSwitchTime		=  0;
+	//forcePowerEnabled			= true;
+	//regenForce 					= true;
+	//forceLevels[0]				= 3;
+
+	fireEndTime = 0;
+}
+
+/*
+=====================
+jkAI::~jkAI
+=====================
+*/
+jkAI::~jkAI(  ) {
+	delete weapon.GetEntity();
+	weapon = NULL;
+
+	//delete forcePower.GetEntity();
+	//forcePower = NULL;
+}
+
+/*
+==============
+jkAI::SetupWeaponEntity
+==============
+*/
+void jkAI::SetupWeaponEntity( void ) {
+	int w;
+	const char *weap;
+
+	if ( weapon.GetEntity() ) {
+		// get rid of old weapon
+		weapon.GetEntity()->Clear();
+	} else if ( !gameLocal.isClient ) {
+		weapon = static_cast<idWeapon *>( gameLocal.SpawnEntityType( idWeapon::Type, NULL ) );
+		weapon.GetEntity()->SetOwner( this );
+	}
+
+	weap = spawnArgs.GetString( va( "def_weapon", w ) );
+	if ( weap && *weap ) {
+		idWeapon::CacheWeapon( weap );
+	}
+}
+
+/*
+=====================
+jkAI::Spawn
+=====================
+*/
+void jkAI::Spawn( void ) {
+	SetupWeaponEntity();
+	//SetupForcePowerEntity();
+}
+
+/*
+=====================
+jkAI::Save
+=====================
+*/
+void jkAI::Save( idSaveGame *savefile ) const {
+}
+
+/*
+=====================
+jkAI::Think
+=====================
+*/
+void jkAI::Restore( idRestoreGame *savefile ) {
+}
+
+/*
+=====================
+jkAI::Think
+=====================
+*/
+void jkAI::Think( void ) {
+	idAI::Think();
+	UpdateWeapon();
+}
+
+/*
+===============
+jkAI::UpdateWeapon
+===============
+*/
+void jkAI::UpdateWeapon( void ) {
+	if ( health <= 0 ) {
+		return;
+	}
+
+	//assert( !spectating );
+
+	if ( gameLocal.isClient ) {
+		// clients need to wait till the weapon and it's world model entity
+		// are present and synchronized ( weapon.worldModel idEntityPtr to idAnimatedEntity )
+		if ( !weapon.GetEntity()->IsWorldModelReady() ) {
+			return;
+		}
+	}
+
+	// always make sure the weapon is correctly setup before accessing it
+	if ( !weapon.GetEntity()->IsLinked() ) {
+			animPrefix = spawnArgs.GetString( "def_weapon" );
+			weapon.GetEntity()->GetWeaponDef( animPrefix, 1 );
+			assert( weapon.GetEntity()->IsLinked() );
+	} else {
+		//return;
+	}
+
+	//Weapon_Combat();
+
+	//if ( hiddenWeapon ) {
+	//	weapon.GetEntity()->LowerWeapon();
+	//}
+
+	// update weapon state, particles, dlights, etc
+	weapon.GetEntity()->PresentWeapon( false );
+
+	// Work out if this should be a script event or done some other way
+	if ( fireEndTime && gameLocal.time >= fireEndTime ) {
+		weapon.GetEntity()->EndAttack();
+		fireEndTime = 0;
+	}
+}
+
+/*
+=====================
+jkAI::Event_FireWeapon
+=====================
+*/
+void jkAI::Event_FireWeapon( void ) {
+	gameLocal.Printf("Is this called");
+	weapon.GetEntity()->BeginAttack();
+	fireEndTime = gameLocal.time + 5000;
+}

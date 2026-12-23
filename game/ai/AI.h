@@ -159,7 +159,7 @@ extern const idEventDef AI_EnableGravity;
 extern const idEventDef AI_DisableGravity;
 extern const idEventDef AI_TriggerParticles;
 extern const idEventDef AI_RandomPath;
-//Dynamix
+// Dynamix
 extern const idEventDef AI_EndMindTrick;
 
 class idPathCorner;
@@ -471,7 +471,7 @@ protected:
 	virtual bool			Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location );
 	virtual void			Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location );
 
-	//Dynamix
+	// Dynamix
 	virtual	bool			ForcePowerResponse( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, const char *forceDefName, const int forceLevel, const int location );
 	virtual bool 			ForcePowerResponse( const char *forceDefName, const int forceLevel );
 
@@ -716,6 +716,51 @@ private:
 
 	void				Event_Activate( idEntity *activator );
 	void				Event_MarkUsed( void );
+};
+
+class idWeapon; // Dynamix for new AI
+/*
+===============================================================================
+
+	jkAI
+
+	AI that uses Q3 velocity movement, weapons, and force powers
+
+===============================================================================
+*/
+
+class jkAI : public idAI {
+public:
+		idEntityPtr<idWeapon>	weapon;
+		idEntityPtr<idAnimatedEntity>	weaponWorldModel;
+		//bool					rageActive;
+		//bool					weaponGone;			// force stop firing
+
+
+public:
+	CLASS_PROTOTYPE( jkAI );
+
+							jkAI();
+							~jkAI();
+
+	void					Spawn( );
+	void					Save( idSaveGame *savefile ) const;
+	void					Restore( idRestoreGame *savefile );
+
+	virtual	float			GetForcePool( void ) { return forcePool; };
+	void					SetupWeaponEntity( void );
+
+
+protected:
+
+	float					forcePool;			// Dynamix, available force points
+	int						fireEndTime;
+
+	void					Think( void );
+	void					UpdateWeapon( void );
+
+	void					Event_FireWeapon( void );
+
 };
 
 #endif /* !__AI_H__ */

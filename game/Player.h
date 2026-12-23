@@ -261,7 +261,7 @@ public:
 
 	bool					noclip;
 	bool					godmode;
-	//Dynamix
+	// Dynamix
 	bool					rageActive;
 	bool					toggleZoom;
 
@@ -299,7 +299,7 @@ public:
 	idScriptBool			AI_TELEPORT;
 	idScriptBool			AI_TURN_LEFT;
 	idScriptBool			AI_TURN_RIGHT;
-	//Dynamix
+	// Dynamix
 	idScriptBool			AI_DRAIN;
 	idScriptBool			AI_HEAL;
 	idScriptBool			AI_LIGHTNING;
@@ -319,7 +319,7 @@ public:
 	const idDeclEntityDef*	forceDef;
 	int						forceLevels[16];
 
-	//Force stuff Dynamix
+	// Force stuff Dynamix
 	idList<statusEffect>	statusEffects;
 
 
@@ -354,8 +354,8 @@ public:
 
 	bool					hiddenWeapon;		// if the weapon is hidden ( in noWeapons maps )
 	idEntityPtr<idProjectile> soulCubeProjectile;
-	// Dynamix - thrown/dropped saber tracking stuff
-	idEntityPtr<jkSaberProjectile> saberProjectile;
+	// Dynamix - thrown/dropped saber tracking stuff - moved to actor for now
+	//idEntityPtr<jkSaberProjectile> saberProjectile;
 
 
 	// mp stuff
@@ -385,7 +385,7 @@ public:
 	bool					lastManPresent;		// true when player was in when game started (spectators can't join a running LMS)
 	bool					isLagged;			// replicated from server, true if packets haven't been received from client.
 	bool					isChatting;			// replicated from server, true if the player is chatting.
-	bool					zoomed; 			//zoom testing Dynamix
+	bool					zoomed; 			// zoom testing Dynamix
 
 	// timers
 	int						minRespawnTime;		// can respawn when time > this, force after g_forcerespawn
@@ -474,7 +474,7 @@ public:
 
 	float					DefaultFov( void ) const;
 	float					CalcFov( bool honorZoom );
-	void					CalculateViewWeaponPos( idVec3 &origin, idMat3 &axis );
+	virtual void			CalculateViewWeaponPos( idVec3 &origin, idMat3 &axis );
 	idVec3					GetEyePosition( void ) const;
 	void					GetViewPos( idVec3 &origin, idMat3 &axis ) const;
 	void					OffsetThirdPersonVehicleView( bool clip); // Dynamix
@@ -513,7 +513,7 @@ public:
 	void					SelectWeapon( int num, bool force );
 	void					DropWeapon( bool died ) ;
 	void					StealWeapon( idPlayer *player );
-	void					AddProjectilesFired( int count );
+	virtual void			AddProjectilesFired( int count ); // Dynamix - for AI weapons
 	void					AddProjectileHits( int count );
 	void					SetLastHitTime( int time );
 	void					LowerWeapon( void );
@@ -613,7 +613,7 @@ public:
 	bool					SelfSmooth( void );
 	void					SetSelfSmooth( bool b );
 
-	//Dynamix
+	// Dynamix
 	bool					UseForcePoints(float amount);
 	bool					UseForcePoints(float amount, int alignment, int type);
 	int						HasAmmo( int amount, int alignment );
@@ -628,6 +628,13 @@ public:
 	void 					ToggleZoom( void );
 	void					SetSaberProjectile( idProjectile *projectile );
 	void					RebindWorldModel( void );
+	// For new AI stuff - Dynamix
+	virtual idInventory *	GetInventory( void ) { return &inventory; }
+	virtual bool			IsWeaponGone( void ) {return weaponGone; };
+	virtual void			GetFirstPersonView( idVec3 &viewOrigin, idMat3 &viewAxis ) const {
+	viewOrigin = firstPersonViewOrigin;
+	viewAxis = firstPersonViewAxis; }
+	virtual	float			GetForcePool() { return forcePool; };
 
 
 
@@ -763,7 +770,7 @@ private:
 
 	bool					selfSmooth;
 
-	//Dynamix
+	// Dynamix
 	bool					regenForce;
 
 	void					LookAtKiller( idEntity *inflictor, idEntity *attacker );
@@ -849,6 +856,9 @@ private:
 	void					Event_IncrementZoom( float amount );
 	void					Event_SaberReturned( void );
 	void					Event_GetSaberProjectile( void );
+
+	// For new AI stuff
+	virtual	void			SetSaberThrown( bool boolean ) { AI_SABER_THROWN = boolean; };
 
 };
 

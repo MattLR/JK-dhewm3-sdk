@@ -97,7 +97,7 @@ const idEventDef EV_Player_HideTip( "hideTip" );
 const idEventDef EV_Player_LevelTrigger( "levelTrigger" );
 const idEventDef EV_SpectatorTouch( "spectatorTouch", "et" );
 const idEventDef EV_Player_GetIdealWeapon( "getIdealWeapon", NULL, 's' );
-//Dynamix
+// Dynamix
 //const idEventDef EV_Player_DisableWeapon( "disableWeapon" );
 //const idEventDef EV_Player_DisableWeapon( "disableWeapon" );
 const idEventDef EV_Player_EnableForceRegen( "enableForceRegen" );
@@ -1857,7 +1857,7 @@ void idPlayer::Spawn( void ) {
 	}
 
 	// Dynamix - moved over from d3xp for faux slot based weapons
-	//Setup the weapon toggle lists
+	// Setup the weapon toggle lists
 	const idKeyValue *kv;
 	kv = spawnArgs.MatchPrefix( "weapontoggle", NULL );
 	while( kv ) {

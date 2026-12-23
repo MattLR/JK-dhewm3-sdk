@@ -60,7 +60,7 @@ extern const idEventDef AI_AnimDone;
 extern const idEventDef AI_SetBlendFrames;
 extern const idEventDef AI_GetBlendFrames;
 
-//Dynamix
+// Dynamix
 extern const idEventDef AI_EnterVehicle;
 extern const idEventDef AI_ExitVehicle;
 
@@ -130,6 +130,10 @@ typedef struct {
 	jointHandle_t			to;
 } copyJoints_t;
 
+class idInventory;
+class idPLayer;
+class jkSaberProjectile;
+
 class idActor : public idAFEntity_Gibbable {
 public:
 	CLASS_PROTOTYPE( idActor );
@@ -140,6 +144,9 @@ public:
 
 	idLinkList<idActor>		enemyNode;			// node linked into an entity's enemy list for quick lookups of who is attacking him
 	idLinkList<idActor>		enemyList;			// list of characters that have targeted the player as their enemy
+
+	idEntityPtr<jkSaberProjectile> saberProjectile;
+
 
 public:
 							idActor( void );
@@ -193,7 +200,7 @@ public:
 	void					ClearPain( void );
 	virtual bool			Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location );
 
-	//Dynamix
+	// Dynamix
 	//virtual	void			ForcePowerResponse( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, const char *forceDefName, const int forceLevel, const int location );
 
 							// model/combat model/ragdoll
@@ -244,6 +251,26 @@ public:
 	idEntity*				StartEmitter( const char* name, const char* joint, const char* particle );
 	idEntity*				GetEmitter( const char* name );
 	void					StopEmitter( const char* name );
+
+	// Dynamix - new AI stuff
+	virtual idInventory *	GetInventory( void ) { return NULL; }
+	virtual void 			AddProjectilesFired( int count ) {};
+	virtual bool			IsWeaponGone( void ) { return false; };
+	virtual void			CalculateViewWeaponPos( idVec3 &viewWeaponOrigin, idMat3 &viewWeaponAxis ) {};
+	virtual void			GetFirstPersonView( idVec3 &viewOrigin, idMat3 &viewAxis ) const { GetViewPos( viewOrigin, viewAxis ); }
+	virtual	void			WeaponRisingCallback( void ) {};
+	virtual	void			WeaponLoweringCallback( void ) {};
+	virtual int				GetInfluenceLevel( void ) { return 0; };
+	virtual void			NextBestWeapon( void ) {};
+	virtual void			WeaponFireFeedback( const idDict *weaponDef ) {};
+	virtual	void			DetonateStuff( void ) {};
+	virtual	void 			ToggleZoom( void ) {};
+	virtual	bool			PowerUpActive( int type ) { return false; };
+	virtual	float			PowerUpModifier( int type ) { return 1.0f; };
+	virtual	void			SetSaberThrown( bool boolean ) {  };
+	virtual	bool			CanShowWeaponViewmodel( void ) {  return false; };
+	virtual	void			StealWeapon( idPlayer *player ) {  };
+	virtual	float			GetForcePool() { return 0.0f; };
 
 protected:
 	friend class			idAnimState;

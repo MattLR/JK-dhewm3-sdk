@@ -73,8 +73,8 @@ public:
 
 	// Init
 	void					Spawn( void );
-	void					SetOwner( idPlayer *owner );
-	idPlayer*				GetOwner( void );
+	void					SetOwner( idActor *owner );
+	idActor*				GetOwner( void );
 	virtual bool			ShouldConstructScriptObjectAtSpawn( void ) const;
 
 	static void				CacheWeapon( const char *weaponName );
@@ -190,7 +190,7 @@ private:
 	// precreated projectile
 	idEntity				*projectileEnt;
 
-	idPlayer *				owner;
+	idActor *				owner;
 	idEntityPtr<idAnimatedEntity>	worldModel;
 
 	// hiding (for GUIs and NPCs)
@@ -405,7 +405,7 @@ ID_INLINE bool idWeapon::IsWorldModelReady( void ) {
 	return ( worldModel.GetEntity() != NULL );
 }
 
-ID_INLINE idPlayer* idWeapon::GetOwner( void ) {
+ID_INLINE idActor* idWeapon::GetOwner( void ) {
 	return owner;
 }
 

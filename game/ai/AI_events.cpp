@@ -162,7 +162,7 @@ const idEventDef AI_CanReachPosition( "canReachPosition", "v", 'd' );
 const idEventDef AI_CanReachEntity( "canReachEntity", "E", 'd' );
 const idEventDef AI_CanReachEnemy( "canReachEnemy", NULL, 'd' );
 const idEventDef AI_GetReachableEntityPosition( "getReachableEntityPosition", "e", 'v' );
-//Dynamix
+// Dynamix
 const idEventDef AI_EndMindTrick( "endMindTrick");
 const idEventDef AI_GetMoveSpeed( "getMoveSpeed", NULL, 'f' );
 const idEventDef AI_SetMoveSpeed( "setMoveSpeed", "f" );
